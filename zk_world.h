@@ -1118,11 +1118,6 @@ static void innerDoor(bool alongX, float u0, float u1, float c, float y0, bool o
     if (alongX) { o->mn = V3(u0, y0, c - 0.03f); o->mx = V3(u1, y0 + 2.1f, c + 0.03f); o->axis = 1; } else { o->mn = V3(c - 0.03f, y0, u0); o->mx = V3(c + 0.03f, y0 + 2.1f, u1); o->axis = 0; }
     o->type = OP_DOOR; o->side = 1; o->state = open ? 0 : 1; o->bsid = -1; o->hp = 4; o->fy = y0; o->f = (short)curXf; o->locked = false; o->swing = open ? 1 : 0; o->sid = addSolid(o->mn, o->mx); if (o->sid >= 0) sol[o->sid].off = true; if (!open && nDoorLate < 20000) doorLate[nDoorLate++] = o->sid; nOps++;   // (shut ones turn solid once the town is built: furniture is placed as if open)
 }
-static void jpFillBox(Vector3 omn, Vector3 omx, Vector3 imn, Vector3 imx) {   // the walled-up part: drawn the way wallPiece draws the wall it closes (same finish, same thickness)
-    if (gExtTex >= T_XTILE && gExtTex <= T_XBOARDS) { box(gExtTex, omn, omx, gExtCol, true, ALL); box(T_PLASTER, imn, imx, (Color){236, 232, 222, 255}, true, ALL); return; }
-    Vector3 mn = V3(fminf(omn.x, imn.x), fminf(omn.y, imn.y), fminf(omn.z, imn.z)), mx = V3(fmaxf(omx.x, imx.x), fmaxf(omx.y, imx.y), fmaxf(omx.z, imx.z));
-    box(gExtTex, mn, mx, gExtCol, true, ALL);
-}
 static void jpWinFill(const JpF *J, float u, float d) {
     Rectangle q = jpRect(J, u - 0.01f, d - 0.01f, u + 0.01f, d + 0.01f); float px = q.x + q.width / 2, pz = q.y + q.height / 2;
     float cx = J->in.x + J->in.width / 2, cz = J->in.y + J->in.height / 2;
@@ -1131,7 +1126,7 @@ static void jpWinFill(const JpF *J, float u, float d) {
         float a0 = thinX ? o->mn.z : o->mn.x, a1 = thinX ? o->mx.z : o->mx.x, along = thinX ? pz : px, across = thinX ? px : pz, wpos = thinX ? (o->mn.x + o->mx.x) / 2 : (o->mn.z + o->mx.z) / 2;
         if (along < a0 - 0.12f || along > a1 + 0.12f || fabsf(across - wpos) > 0.45f) continue;
         float out = thinX ? (wpos > cx ? 1 : -1) : (wpos > cz ? 1 : -1);
-        Vector3 mn = o->mn, mx = o->mx;   // (the opening's own thickness: the wall's, not a thinner plate)
+        Vector3 mn = o->mn, mx = o->mx; if (thinX) { mn.x = wpos - 0.1f; mx.x = wpos + 0.1f; } else { mn.z = wpos - 0.1f; mx.z = wpos + 0.1f; }
         mn.y -= 0.01f; mx.y += 0.01f;   // (a hair over the sill and lintel: no seam)
         {   // 0.9.8: only the part of the window on the inner wall's side is walled up; the larger part stays a (smaller) window
             float keepLo = a0, keepHi = along - 0.25f, fLo = along - 0.25f, fHi = a1 + 0.01f;
@@ -1140,13 +1135,13 @@ static void jpWinFill(const JpF *J, float u, float d) {
                 if (thinX) { mn.z = fLo; mx.z = fHi; } else { mn.x = fLo; mx.x = fHi; }
                 Vector3 omn = mn, omx = mx, imn = mn, imx = mx;
                 if (thinX) { if (out > 0) { omn.x = wpos; imx.x = wpos; } else { omx.x = wpos; imn.x = wpos; } } else { if (out > 0) { omn.z = wpos; imx.z = wpos; } else { omx.z = wpos; imn.z = wpos; } }
-                jpFillBox(omn, omx, imn, imx);
+                box(gExtTex, omn, omx, gExtCol, true, ALL); box(T_PLASTER, imn, imx, (Color){236, 232, 222, 255}, true, ALL);
                 if (thinX) { o->mn.z = keepLo; o->mx.z = keepHi; } else { o->mn.x = keepLo; o->mx.x = keepHi; }
                 jpWinFilled++; continue; } }
         if (thinX) { mn.z -= 0.01f; mx.z += 0.01f; } else { mn.x -= 0.01f; mx.x += 0.01f; }
         Vector3 omn = mn, omx = mx, imn = mn, imx = mx;
         if (thinX) { if (out > 0) { omn.x = wpos; imx.x = wpos; } else { omx.x = wpos; imn.x = wpos; } } else { if (out > 0) { omn.z = wpos; imx.z = wpos; } else { omx.z = wpos; imn.z = wpos; } }
-        jpFillBox(omn, omx, imn, imx);
+        box(gExtTex, omn, omx, gExtCol, true, ALL); box(T_PLASTER, imn, imx, (Color){236, 232, 222, 255}, true, ALL);
         o->type = 2; jpWinFilled++; }   // (no longer a window: no glass, nothing comes through it)
 }
 static void jpBuildWalls(const JpF *J, int f, float doorU, bool hasStairs, float su0, float su1, float sd0, float sd1) {
