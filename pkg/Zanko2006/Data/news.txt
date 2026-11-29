@@ -1,4 +1,8 @@
-ZANKO 2006 - Afterglow  (v0.9.25, salt from the sea)
+ZANKO 2006 - Afterglow  (v0.9.26, bat swing, window fills, sound files)
+
+- 0.9.26: bat, pipe and crowbar wind up to the side and above before they cut.
+  * Walled-up windows match the wall's thickness and finish.
+  * Sound effects are WAV files in Data/Sfx, and can be replaced.
 
 - 0.9.25: salt.
   * Seawater: stand on the shore (not the seawall, it is too high)
