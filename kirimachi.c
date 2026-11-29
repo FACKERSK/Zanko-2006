@@ -654,41 +654,55 @@ static Sound mkS(float *b, int n) {
     UnloadWave(w);
     return s;
 }
+static bool sfxExport = false;   // KIRI_EXPORTSFX: write every generated effect to Data/Sfx as a WAV the first time it is made
+static Sound mkSN(const char *nm, float *b, int n) {   // an effect is read from Data/Sfx/<nm>.wav when that file is there (edit or replace it to change the sound); otherwise it is synthesised
+    char rel[96]; snprintf(rel, sizeof rel, "Data/Sfx/%s.wav", nm);
+    if (FileExists(P(rel))) { Sound s = LoadSound(P(rel)); if (s.frameCount > 0) return s; }
+    short *d = MemAlloc(n * 2);
+    for (int i = 0; i < n; i++) d[i] = (short)(clampf(b[i], -1, 1) * 30000);
+    Wave w = {(unsigned int)n, SR, 16, 1, d};
+    if (sfxExport) { if (!DirectoryExists(P("Data/Sfx"))) MakeDirectory(P("Data/Sfx")); ExportWave(w, P(rel)); }
+    Sound s = LoadSoundFromWave(w);
+    UnloadWave(w);
+    return s;
+}
+static Sound mkSNi(const char *base, int i, float *b, int n) { char nm[64]; snprintf(nm, sizeof nm, "%s%d", base, i); return mkSN(nm, b, n); }
 static float nz(void) { return fr(-1, 1); }
 static void genSounds(void) {
-    if (!IsAudioDeviceReady()) return;
+    sfxExport = getenv("KIRI_EXPORTSFX") != NULL;
+    if (!IsAudioDeviceReady() && !sfxExport) return;
     int N = SR * 6; float *b = MemAlloc(N * sizeof(float)); float lp, lp2; int n;
 #define T ((float)i / SR)
-    n = SR / 8; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.08f; b[i] = lp * 3.0f * expf(-T * 40); } sStep = mkS(b, n);
-    n = SR / 4; lp = 0; for (int i = 0; i < n; i++) { float f = 0.05f + 0.25f * sinf(T / 0.25f * PI); lp += (nz() - lp) * f; b[i] = lp * 0.9f * sinf(T / 0.25f * PI); } sSwing = mkS(b, n);
-    n = SR / 4; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.1f; b[i] = (lp * 2.0f + sinf(T * 2 * PI * 70) * 0.8f) * expf(-T * 18); } sHit = mkS(b, n);
-    n = SR / 2; for (int i = 0; i < n; i++) b[i] = (sinf(T * 2 * PI * 820) * 0.4f + sinf(T * 2 * PI * 1370) * 0.3f + sinf(T * 2 * PI * 2210) * 0.2f + nz() * 0.3f * expf(-T * 60)) * expf(-T * 9); sClang = mkS(b, n);
-    n = SR * 7 / 10; lp = 0; for (int i = 0; i < n; i++) { float hp = nz(); lp += (hp - lp) * 0.3f; float tink = 0; for (int k = 0; k < 6; k++) tink += sinf(T * 2 * PI * (2500 + k * 731)) * expf(-(T - k * 0.07f) * 25) * (T > k * 0.07f); b[i] = (hp - lp) * 1.4f * expf(-T * 10) + tink * 0.12f; } sGlass = mkS(b, n);
-    n = SR * 7 / 10; lp = 0; lp2 = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.35f; lp2 += (lp - lp2) * 0.05f; b[i] = (lp * 1.8f * expf(-T * 22) + lp2 * 4 * expf(-T * 6) + sinf(T * 2 * PI * 60) * expf(-T * 12)); } sShot = mkS(b, n);
-    n = SR / 20; for (int i = 0; i < n; i++) b[i] = nz() * expf(-T * 120) * 0.8f; sClick = mkS(b, n);
-    n = SR / 14; for (int i = 0; i < n; i++) b[i] = (sinf(T * 2 * PI * 2900) * 0.55f + sinf(T * 2 * PI * 4300) * 0.25f + nz() * 0.15f) * expf(-T * 70); sTick = mkS(b, n);
-    n = SR * 4 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.15f; b[i] = (lp * 1.5f + sinf(T * 2 * PI * (220 - T * 200)) * 0.6f) * expf(-T * 8); } sHurt = mkS(b, n);
-    n = SR * 9 / 10; lp = 0; for (int i = 0; i < n; i++) { float f = 900 + 500 * sinf(T * 23) + 300 * nz(); float s = sinf(T * 2 * PI * f * (1 + 0.3f * sinf(T * 51))); lp += (nz() - lp) * 0.4f; b[i] = (s * 0.5f + lp * 0.6f) * sinf(fminf(T / 0.9f, 1) * PI) * 0.9f; } sScreech = mkS(b, n);
-    for (int g = 0; g < 2; g++) { n = SR * 3 / 2; lp = 0; float ph = 0; for (int i = 0; i < n; i++) { float f = (g ? 55 : 75) + 18 * sinf(T * (g ? 4.3f : 6.1f)) + 8 * nz(); ph += f / SR; float saw = 2 * (ph - floorf(ph)) - 1; lp += (saw + nz() * 0.6f - lp) * 0.06f; b[i] = lp * 2.2f * sinf(T / 1.5f * PI) * (0.7f + 0.3f * sinf(T * 31)); } sGroan[g] = mkS(b, n); }
-    n = SR * 2; lp = 0; for (int i = 0; i < n; i++) { float x = nz(); lp += (x - lp) * 0.5f; float crackle = (hash2(i / 40, 0, 3) > 0.92f) ? nz() : 0; b[i] = ((x - lp) * 0.6f + crackle * 0.5f) * (0.8f + 0.2f * sinf(T * 2 * PI * 50)); } sStatic = mkS(b, n);
-    n = SR * 6; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.01f; float hum = sinf(T * 2 * PI * 31) * 0.22f + sinf(T * 2 * PI * 46.5f) * 0.06f; /* a deep room tone: no beating, no buzz */ float env = fminf(fminf(T, 6 - T) / 0.4f, 1); b[i] = (hum * (0.6f + 0.4f * sinf(T * 1.05f)) + lp * 3) * env * 0.7f; } sDrone = mkS(b, n);
-    n = SR * 7 / 10; for (int i = 0; i < n; i++) { float a = expf(-T * 30) * sinf(T * 2 * PI * 48); float t2 = T - 0.2f; float c = t2 > 0 ? expf(-t2 * 30) * sinf(t2 * 2 * PI * 44) : 0; b[i] = (a + c * 0.8f) * 1.2f; } sHeart = mkS(b, n);
-    n = SR / 7; for (int i = 0; i < n; i++) { float f = T < 0.06f ? 880 : 1320; b[i] = (sinf(T * 2 * PI * f) > 0 ? 0.25f : -0.25f) * expf(-T * 12); } sPick = mkS(b, n);
-    n = SR * 4 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.25f; float crack = (hash2(i / 200, 1, 9) > 0.7f) ? nz() : 0; b[i] = (lp * 1.5f + crack * 0.7f + sinf(T * 2 * PI * 140) * 0.5f) * expf(-T * 12); } sWood = mkS(b, n);
-    n = SR * 6 / 10; for (int i = 0; i < n; i++) { float tt = fmodf(T, 0.2f); b[i] = (sinf(tt * 2 * PI * 320) * 0.6f + nz() * 0.4f) * expf(-tt * 40); } sPlace = mkS(b, n);
-    n = SR * 2; for (int i = 0; i < n; i++) { float on = fmodf(T, 1.0f) < 0.6f && fmodf(T * 20, 1) < 0.5f; b[i] = on * (sinf(T * 2 * PI * 1300) * 0.3f + sinf(T * 2 * PI * 1700) * 0.3f); } sPhone = mkS(b, n);
-    n = SR * 8 / 10; for (int i = 0; i < n; i++) { float tt = T < 0.4f ? T : T - 0.4f; b[i] = nz() * expf(-tt * 70) * 0.7f + sinf(tt * 2 * PI * 1900) * expf(-tt * 50) * 0.3f; } sReload = mkS(b, n);
-    n = SR / 14; for (int i = 0; i < n; i++) b[i] = sinf(T * 2 * PI * (1200 + T * 6000)) * 0.25f * expf(-T * 30); aBlip = mkS(b, n); aBlipOk = true; aMakeErr();
+    n = SR / 8; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.08f; b[i] = lp * 3.0f * expf(-T * 40); } sStep = mkSN("sStep", b, n);
+    n = SR / 4; lp = 0; for (int i = 0; i < n; i++) { float f = 0.05f + 0.25f * sinf(T / 0.25f * PI); lp += (nz() - lp) * f; b[i] = lp * 0.9f * sinf(T / 0.25f * PI); } sSwing = mkSN("sSwing", b, n);
+    n = SR / 4; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.1f; b[i] = (lp * 2.0f + sinf(T * 2 * PI * 70) * 0.8f) * expf(-T * 18); } sHit = mkSN("sHit", b, n);
+    n = SR / 2; for (int i = 0; i < n; i++) b[i] = (sinf(T * 2 * PI * 820) * 0.4f + sinf(T * 2 * PI * 1370) * 0.3f + sinf(T * 2 * PI * 2210) * 0.2f + nz() * 0.3f * expf(-T * 60)) * expf(-T * 9); sClang = mkSN("sClang", b, n);
+    n = SR * 7 / 10; lp = 0; for (int i = 0; i < n; i++) { float hp = nz(); lp += (hp - lp) * 0.3f; float tink = 0; for (int k = 0; k < 6; k++) tink += sinf(T * 2 * PI * (2500 + k * 731)) * expf(-(T - k * 0.07f) * 25) * (T > k * 0.07f); b[i] = (hp - lp) * 1.4f * expf(-T * 10) + tink * 0.12f; } sGlass = mkSN("sGlass", b, n);
+    n = SR * 7 / 10; lp = 0; lp2 = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.35f; lp2 += (lp - lp2) * 0.05f; b[i] = (lp * 1.8f * expf(-T * 22) + lp2 * 4 * expf(-T * 6) + sinf(T * 2 * PI * 60) * expf(-T * 12)); } sShot = mkSN("sShot", b, n);
+    n = SR / 20; for (int i = 0; i < n; i++) b[i] = nz() * expf(-T * 120) * 0.8f; sClick = mkSN("sClick", b, n);
+    n = SR / 14; for (int i = 0; i < n; i++) b[i] = (sinf(T * 2 * PI * 2900) * 0.55f + sinf(T * 2 * PI * 4300) * 0.25f + nz() * 0.15f) * expf(-T * 70); sTick = mkSN("sTick", b, n);
+    n = SR * 4 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.15f; b[i] = (lp * 1.5f + sinf(T * 2 * PI * (220 - T * 200)) * 0.6f) * expf(-T * 8); } sHurt = mkSN("sHurt", b, n);
+    n = SR * 9 / 10; lp = 0; for (int i = 0; i < n; i++) { float f = 900 + 500 * sinf(T * 23) + 300 * nz(); float s = sinf(T * 2 * PI * f * (1 + 0.3f * sinf(T * 51))); lp += (nz() - lp) * 0.4f; b[i] = (s * 0.5f + lp * 0.6f) * sinf(fminf(T / 0.9f, 1) * PI) * 0.9f; } sScreech = mkSN("sScreech", b, n);
+    for (int g = 0; g < 2; g++) { n = SR * 3 / 2; lp = 0; float ph = 0; for (int i = 0; i < n; i++) { float f = (g ? 55 : 75) + 18 * sinf(T * (g ? 4.3f : 6.1f)) + 8 * nz(); ph += f / SR; float saw = 2 * (ph - floorf(ph)) - 1; lp += (saw + nz() * 0.6f - lp) * 0.06f; b[i] = lp * 2.2f * sinf(T / 1.5f * PI) * (0.7f + 0.3f * sinf(T * 31)); } sGroan[g] = mkSNi("sGroan", g, b, n); }
+    n = SR * 2; lp = 0; for (int i = 0; i < n; i++) { float x = nz(); lp += (x - lp) * 0.5f; float crackle = (hash2(i / 40, 0, 3) > 0.92f) ? nz() : 0; b[i] = ((x - lp) * 0.6f + crackle * 0.5f) * (0.8f + 0.2f * sinf(T * 2 * PI * 50)); } sStatic = mkSN("sStatic", b, n);
+    n = SR * 6; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.01f; float hum = sinf(T * 2 * PI * 31) * 0.22f + sinf(T * 2 * PI * 46.5f) * 0.06f; /* a deep room tone: no beating, no buzz */ float env = fminf(fminf(T, 6 - T) / 0.4f, 1); b[i] = (hum * (0.6f + 0.4f * sinf(T * 1.05f)) + lp * 3) * env * 0.7f; } sDrone = mkSN("sDrone", b, n);
+    n = SR * 7 / 10; for (int i = 0; i < n; i++) { float a = expf(-T * 30) * sinf(T * 2 * PI * 48); float t2 = T - 0.2f; float c = t2 > 0 ? expf(-t2 * 30) * sinf(t2 * 2 * PI * 44) : 0; b[i] = (a + c * 0.8f) * 1.2f; } sHeart = mkSN("sHeart", b, n);
+    n = SR / 7; for (int i = 0; i < n; i++) { float f = T < 0.06f ? 880 : 1320; b[i] = (sinf(T * 2 * PI * f) > 0 ? 0.25f : -0.25f) * expf(-T * 12); } sPick = mkSN("sPick", b, n);
+    n = SR * 4 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.25f; float crack = (hash2(i / 200, 1, 9) > 0.7f) ? nz() : 0; b[i] = (lp * 1.5f + crack * 0.7f + sinf(T * 2 * PI * 140) * 0.5f) * expf(-T * 12); } sWood = mkSN("sWood", b, n);
+    n = SR * 6 / 10; for (int i = 0; i < n; i++) { float tt = fmodf(T, 0.2f); b[i] = (sinf(tt * 2 * PI * 320) * 0.6f + nz() * 0.4f) * expf(-tt * 40); } sPlace = mkSN("sPlace", b, n);
+    n = SR * 2; for (int i = 0; i < n; i++) { float on = fmodf(T, 1.0f) < 0.6f && fmodf(T * 20, 1) < 0.5f; b[i] = on * (sinf(T * 2 * PI * 1300) * 0.3f + sinf(T * 2 * PI * 1700) * 0.3f); } sPhone = mkSN("sPhone", b, n);
+    n = SR * 8 / 10; for (int i = 0; i < n; i++) { float tt = T < 0.4f ? T : T - 0.4f; b[i] = nz() * expf(-tt * 70) * 0.7f + sinf(tt * 2 * PI * 1900) * expf(-tt * 50) * 0.3f; } sReload = mkSN("sReload", b, n);
+    n = SR / 14; for (int i = 0; i < n; i++) b[i] = sinf(T * 2 * PI * (1200 + T * 6000)) * 0.25f * expf(-T * 30); aBlip = mkSN("aBlip", b, n); aBlipOk = true; aMakeErr();
     // impact: low body thud with a dropping pitch, a crunch, and a short noise burst
     n = SR * 45 / 100; lp = 0; { float ph = 0; for (int i = 0; i < n; i++) { float f = 95 * expf(-T * 9) + 38; ph += f / SR; lp += (nz() - lp) * 0.18f;
         float crunch = (hash2(i / 90, 7, 3) > 0.55f ? nz() : 0) * expf(-T * 22);
         float sub = sinf(T * 2 * PI * (48 + 30 * expf(-T * 14))) * expf(-T * 5) * 1.3f;
-        b[i] = (sinf(ph * 2 * PI) * 1.2f * expf(-T * 7) + lp * 2.6f * expf(-T * 24) + crunch * 0.9f + sub); } } sImpact = mkS(b, n);
-    n = SR * 35 / 100; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.35f; float am = 0.5f + 0.5f * sinf(T * 2 * PI * (60 + 140 * T)); b[i] = lp * 1.6f * am * expf(-T * 11); } sSplat = mkS(b, n);
-    n = SR * 4 / 10; lp = 0; for (int i = 0; i < n; i++) { float snap = T < 0.012f ? nz() * 1.2f : 0; lp += (nz() - lp) * 0.12f; b[i] = snap + sinf(T * 2 * PI * 70) * expf(-T * 14) * 0.9f + lp * 1.4f * expf(-T * 18) + (hash2(i / 60, 9, 1) > 0.7f ? nz() * 0.5f * expf(-T * 10) : 0); } sBone = mkS(b, n);
+        b[i] = (sinf(ph * 2 * PI) * 1.2f * expf(-T * 7) + lp * 2.6f * expf(-T * 24) + crunch * 0.9f + sub); } } sImpact = mkSN("sImpact", b, n);
+    n = SR * 35 / 100; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.35f; float am = 0.5f + 0.5f * sinf(T * 2 * PI * (60 + 140 * T)); b[i] = lp * 1.6f * am * expf(-T * 11); } sSplat = mkSN("sSplat", b, n);
+    n = SR * 4 / 10; lp = 0; for (int i = 0; i < n; i++) { float snap = T < 0.012f ? nz() * 1.2f : 0; lp += (nz() - lp) * 0.12f; b[i] = snap + sinf(T * 2 * PI * 70) * expf(-T * 14) * 0.9f + lp * 1.4f * expf(-T * 18) + (hash2(i / 60, 9, 1) > 0.7f ? nz() * 0.5f * expf(-T * 10) : 0); } sBone = mkSN("sBone", b, n);
     n = SR * 18 / 10; { float p1 = 0, p2 = 0, p3 = 0; lp = 0; for (int i = 0; i < n; i++) { float rise = 1 + T * 0.35f; p1 += 233 * rise / SR; p2 += 247 * rise / SR; p3 += 349 * rise / SR;
         float saw = (2 * (p1 - floorf(p1)) - 1) + (2 * (p2 - floorf(p2)) - 1) * 0.8f + (2 * (p3 - floorf(p3)) - 1) * 0.6f; lp += (saw * 0.4f + nz() * 0.5f - lp) * 0.2f;
-        b[i] = lp * fminf(T * 8, 1) * expf(-fmaxf(T - 0.9f, 0) * 3) * 1.3f; } } sStinger = mkS(b, n);
+        b[i] = lp * fminf(T * 8, 1) * expf(-fmaxf(T - 0.9f, 0) * 3) * 1.3f; } } sStinger = mkSN("sStinger", b, n);
     for (int v = 0; v < 3; v++) {   // jump scares: a slam of low brass and screeching strings, all at once, ringing out
         n = SR * 26 / 10; static const float cl[3][5] = {{55, 58.3f, 82.4f, 1661, 1760}, {49, 51.9f, 73.4f, 1480, 1568}, {61.7f, 65.4f, 92.5f, 1865, 1976}};
         float ph[5] = {0}; lp = 0; float lp2 = 0, rv[2205] = {0};
@@ -698,10 +712,10 @@ static void genSounds(void) {
             float env = fminf(T * 160, 1) * (T < 0.45f ? 1 : expf(-(T - 0.45f) * 2.2f));
             float x = lp * env * 1.1f + hit + lp2 * 0.25f * expf(-T * 6);
             float r = rv[i % 2205]; rv[i % 2205] = x * 0.5f + r * 0.55f; b[i] = tanhf((x + r * 0.6f) * 1.2f); }
-        sScare[v] = mkS(b, n); }
-    n = SR * 3; lp = 0; for (int i = 0; i < n; i++) { float cyc = fmodf(T, 1.5f); float env = cyc < 0.7f ? sinf(cyc / 0.7f * PI) : sinf((cyc - 0.7f) / 0.8f * PI) * 0.6f; float rasp = 0.6f + 0.4f * sinf(T * 2 * PI * 38) * sinf(T * 2 * PI * 3); lp += (nz() - lp) * 0.09f; b[i] = lp * 3.4f * env * env * rasp; } sBreathNear = mkS(b, n);   // breathing, wet and close: something right behind you
-    n = SR * 2; lp = 0; for (int i = 0; i < n; i++) { float cyc = fmodf(T, 1.0f); float env = cyc < 0.45f ? sinf(cyc / 0.45f * PI) : sinf((cyc - 0.45f) / 0.55f * PI) * 0.7f; lp += (nz() - lp) * 0.06f; b[i] = lp * 3.0f * env; } sBreath = mkS(b, n);
-    n = SR * 16 / 10; { float ph = 0; lp = 0; for (int i = 0; i < n; i++) { float f = 520 + 300 * sinf(T * 37) + 180 * nz(); ph += f / SR; float sq = sinf(ph * 2 * PI) > 0 ? 1 : -1; lp += (sq * 0.6f + nz() * 0.6f - lp) * 0.45f; b[i] = lp * sinf(fminf(T / 1.6f, 1) * PI) * 0.95f; } } sScream = mkS(b, n);
+        sScare[v] = mkSNi("sScare", v, b, n); }
+    n = SR * 3; lp = 0; for (int i = 0; i < n; i++) { float cyc = fmodf(T, 1.5f); float env = cyc < 0.7f ? sinf(cyc / 0.7f * PI) : sinf((cyc - 0.7f) / 0.8f * PI) * 0.6f; float rasp = 0.6f + 0.4f * sinf(T * 2 * PI * 38) * sinf(T * 2 * PI * 3); lp += (nz() - lp) * 0.09f; b[i] = lp * 3.4f * env * env * rasp; } sBreathNear = mkSN("sBreathNear", b, n);   // breathing, wet and close: something right behind you
+    n = SR * 2; lp = 0; for (int i = 0; i < n; i++) { float cyc = fmodf(T, 1.0f); float env = cyc < 0.45f ? sinf(cyc / 0.45f * PI) : sinf((cyc - 0.45f) / 0.55f * PI) * 0.7f; lp += (nz() - lp) * 0.06f; b[i] = lp * 3.0f * env; } sBreath = mkSN("sBreath", b, n);
+    n = SR * 16 / 10; { float ph = 0; lp = 0; for (int i = 0; i < n; i++) { float f = 520 + 300 * sinf(T * 37) + 180 * nz(); ph += f / SR; float sq = sinf(ph * 2 * PI) > 0 ? 1 : -1; lp += (sq * 0.6f + nz() * 0.6f - lp) * 0.45f; b[i] = lp * sinf(fminf(T / 1.6f, 1) * PI) * 0.95f; } } sScream = mkSN("sScream", b, n);
     {   // public-broadcast jingle: cheerful arpeggio on a worn tape (wow/flutter + bitcrush)
         float notes[8] = {523.25f, 659.25f, 783.99f, 1046.5f, 987.77f, 783.99f, 659.25f, 783.99f};
         n = SR * 3; float ph = 0, ph2 = 0;
@@ -714,66 +728,66 @@ static void genSounds(void) {
             float v = tone * env * 0.6f + nz() * 0.02f;
             b[i] = floorf(v * 24) / 24;
         }
-        sJingle = mkS(b, n);
+        sJingle = mkSN("sJingle", b, n);
     }
     // ---- revolver mechanics: small, bright metal clicks with a short ring
 #define RING(f, k) (sinf(T * 2 * PI * (f)) * expf(-T * (k)))
-    n = SR * 18 / 100; for (int i = 0; i < n; i++) { float t2 = T - 0.07f; b[i] = nz() * expf(-T * 260) * 0.8f + RING(3100, 60) * 0.25f + (t2 > 0 ? nz() * expf(-t2 * 300) * 0.9f + sinf(t2 * 2 * PI * 2400) * expf(-t2 * 70) * 0.3f : 0); } sCock = mkS(b, n);   // hammer: two-stage ratchet
-    n = SR * 22 / 100; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.5f; b[i] = (nz() - lp) * 0.5f * sinf(fminf(T / 0.12f, 1) * PI) + (T > 0.12f ? nz() * expf(-(T - 0.12f) * 200) * 0.7f : 0) + RING(1750, 30) * 0.12f; } sCylOpen = mkS(b, n);   // crane slides out, stops with a tick
-    n = SR * 25 / 100; for (int i = 0; i < n; i++) b[i] = nz() * expf(-T * 160) * 1.0f + RING(1250, 26) * 0.35f + RING(2630, 40) * 0.2f + sinf(T * 2 * PI * 180) * expf(-T * 40) * 0.4f; sCylClose = mkS(b, n);   // snapped shut
-    n = SR * 35 / 100; for (int i = 0; i < n; i++) { float v = sinf(T * 2 * PI * 140) * expf(-T * 50) * 0.5f; for (int k = 0; k < 6; k++) { float tk = T - 0.03f - k * 0.022f; if (tk > 0) v += sinf(tk * 2 * PI * (3900 + k * 420)) * expf(-tk * 55) * 0.16f; } b[i] = v; } sEject = mkS(b, n);   // rod punched, empties rattle out
-    n = SR * 6 / 10; for (int i = 0; i < n; i++) { float v = 0; const float bt[4] = {0, 0.16f, 0.27f, 0.34f}; for (int k = 0; k < 4; k++) { float tk = T - bt[k]; if (tk > 0) v += (sinf(tk * 2 * PI * 5200) * 0.6f + sinf(tk * 2 * PI * 7300) * 0.4f) * expf(-tk * 45) * (0.5f - k * 0.1f); } b[i] = v; } sShell = mkS(b, n);   // brass bouncing on the ground
-    n = SR * 3 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.3f; b[i] = lp * 0.6f * (T < 0.12f ? T / 0.12f : expf(-(T - 0.12f) * 40)) + (T > 0.13f ? (nz() * expf(-(T - 0.13f) * 220) * 0.8f + sinf((T - 0.13f) * 2 * PI * 900) * expf(-(T - 0.13f) * 40) * 0.3f) : 0); } sLoader = mkS(b, n);   // rounds slide into the chambers
-    n = SR * 9 / 10; for (int i = 0; i < n; i++) { float rate = 26 * expf(-T * 2.2f) + 3, ph = (26 / 2.2f) * (1 - expf(-T * 2.2f)) + 3 * T; float c = fmodf(ph, 1.0f); (void)rate; b[i] = (c < 0.08f ? nz() * 0.55f * expf(-c * 60) : 0) * expf(-T * 1.6f) + RING(2200, 3) * 0.04f; } sSpin = mkS(b, n);   // ratchet clicks slowing down
-    n = SR * 7 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.6f; b[i] = (nz() - lp) * 0.35f * sinf(fminf(T / 0.25f, 1) * PI) + (RING(3300, 5) * 0.18f + RING(4870, 7) * 0.1f + RING(6400, 9) * 0.06f) * fminf(T * 30, 1); } sBlade = mkS(b, n);   // steel sliding, ringing
+    n = SR * 18 / 100; for (int i = 0; i < n; i++) { float t2 = T - 0.07f; b[i] = nz() * expf(-T * 260) * 0.8f + RING(3100, 60) * 0.25f + (t2 > 0 ? nz() * expf(-t2 * 300) * 0.9f + sinf(t2 * 2 * PI * 2400) * expf(-t2 * 70) * 0.3f : 0); } sCock = mkSN("sCock", b, n);   // hammer: two-stage ratchet
+    n = SR * 22 / 100; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.5f; b[i] = (nz() - lp) * 0.5f * sinf(fminf(T / 0.12f, 1) * PI) + (T > 0.12f ? nz() * expf(-(T - 0.12f) * 200) * 0.7f : 0) + RING(1750, 30) * 0.12f; } sCylOpen = mkSN("sCylOpen", b, n);   // crane slides out, stops with a tick
+    n = SR * 25 / 100; for (int i = 0; i < n; i++) b[i] = nz() * expf(-T * 160) * 1.0f + RING(1250, 26) * 0.35f + RING(2630, 40) * 0.2f + sinf(T * 2 * PI * 180) * expf(-T * 40) * 0.4f; sCylClose = mkSN("sCylClose", b, n);   // snapped shut
+    n = SR * 35 / 100; for (int i = 0; i < n; i++) { float v = sinf(T * 2 * PI * 140) * expf(-T * 50) * 0.5f; for (int k = 0; k < 6; k++) { float tk = T - 0.03f - k * 0.022f; if (tk > 0) v += sinf(tk * 2 * PI * (3900 + k * 420)) * expf(-tk * 55) * 0.16f; } b[i] = v; } sEject = mkSN("sEject", b, n);   // rod punched, empties rattle out
+    n = SR * 6 / 10; for (int i = 0; i < n; i++) { float v = 0; const float bt[4] = {0, 0.16f, 0.27f, 0.34f}; for (int k = 0; k < 4; k++) { float tk = T - bt[k]; if (tk > 0) v += (sinf(tk * 2 * PI * 5200) * 0.6f + sinf(tk * 2 * PI * 7300) * 0.4f) * expf(-tk * 45) * (0.5f - k * 0.1f); } b[i] = v; } sShell = mkSN("sShell", b, n);   // brass bouncing on the ground
+    n = SR * 3 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.3f; b[i] = lp * 0.6f * (T < 0.12f ? T / 0.12f : expf(-(T - 0.12f) * 40)) + (T > 0.13f ? (nz() * expf(-(T - 0.13f) * 220) * 0.8f + sinf((T - 0.13f) * 2 * PI * 900) * expf(-(T - 0.13f) * 40) * 0.3f) : 0); } sLoader = mkSN("sLoader", b, n);   // rounds slide into the chambers
+    n = SR * 9 / 10; for (int i = 0; i < n; i++) { float rate = 26 * expf(-T * 2.2f) + 3, ph = (26 / 2.2f) * (1 - expf(-T * 2.2f)) + 3 * T; float c = fmodf(ph, 1.0f); (void)rate; b[i] = (c < 0.08f ? nz() * 0.55f * expf(-c * 60) : 0) * expf(-T * 1.6f) + RING(2200, 3) * 0.04f; } sSpin = mkSN("sSpin", b, n);   // ratchet clicks slowing down
+    n = SR * 7 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.6f; b[i] = (nz() - lp) * 0.35f * sinf(fminf(T / 0.25f, 1) * PI) + (RING(3300, 5) * 0.18f + RING(4870, 7) * 0.1f + RING(6400, 9) * 0.06f) * fminf(T * 30, 1); } sBlade = mkSN("sBlade", b, n);   // steel sliding, ringing
     // ---- body
-    n = SR * 2 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.12f; b[i] = lp * 2.2f * sinf(fminf(T / 0.2f, 1) * PI); } sJump = mkS(b, n);
-    n = SR * 3 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.1f; b[i] = (lp * 3.0f + sinf(T * 2 * PI * (70 - T * 60)) * 0.9f) * expf(-T * 16); } sLand = mkS(b, n);
-    n = SR * 9 / 10; lp = 0; for (int i = 0; i < n; i++) { float c = fmodf(T, 0.3f); lp += (nz() - lp) * 0.45f; float cr = hash2(i / 50, 4, 2) > 0.6f ? nz() : 0; b[i] = (lp * 0.6f + cr * 0.7f) * expf(-c * 14) * (c < 0.18f); } sEat = mkS(b, n);   // three bites
-    n = SR * 9 / 10; for (int i = 0; i < n; i++) { float c = fmodf(T, 0.3f); float f = 260 + 500 * c; b[i] = sinf(c * 2 * PI * f) * expf(-c * 16) * 0.7f * (c < 0.2f); } sDrink = mkS(b, n);   // three gulps
-    n = SR * 5 / 10; for (int i = 0; i < n; i++) { float v = 0; for (int k = 0; k < 7; k++) { float tk = T - k * 0.035f - (k > 3 ? 0.08f : 0); if (tk > 0) v += sinf(tk * 2 * PI * (2600 + k * 530)) * expf(-tk * 80) * 0.18f; } float tg = T - 0.38f; b[i] = v + (tg > 0 ? sinf(tg * 2 * PI * 300) * expf(-tg * 30) * 0.5f : 0); } sPill = mkS(b, n);   // pills rattle, a swallow
-    n = SR * 7 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.7f; float cr = hash2(i / 25, 6, 1) > 0.5f ? 1 : 0.3f; b[i] = (nz() - lp) * 0.6f * cr * sinf(fminf(T / 0.7f, 1) * PI); } sBandage = mkS(b, n);   // cloth tearing, wrapping
-    n = SR * 25 / 100; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.2f; b[i] = lp * 1.8f * sinf(fminf(T / 0.25f, 1) * PI) * (0.7f + 0.3f * sinf(T * 90)); } sCloth = mkS(b, n);   // bag / jacket rustle
-    n = SR * 3 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.75f; b[i] = (nz() - lp) * 0.7f * sinf(fminf(T / 0.3f, 1) * PI) * (hash2(i / 300, 2, 8) > 0.3f ? 1 : 0.4f); } sPaper = mkS(b, n);   // paper unfolding, a page turning
-    n = SR * 45 / 100; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.35f; float k = hash2(i / 400, 5, 5); b[i] = (lp * 1.2f + (k > 0.75f ? nz() * 0.4f : 0)) * sinf(fminf(T / 0.45f, 1) * PI) * (0.5f + 0.5f * sinf(T * 37)); } sRummage = mkS(b, n);   // hands through drawers
-    n = SR * 12 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.05f; b[i] = lp * 2.6f * sinf(fminf(T / 1.2f, 1) * PI) * (T < 0.3f ? T / 0.3f : 1); } sSigh = mkS(b, n);
-    n = SR * 4; lp = 0; for (int i = 0; i < n; i++) { float x = nz(); lp += (x - lp) * 0.5f; b[i] = ((x - lp) * 0.3f + sinf(T * 2 * PI * 15734 * 0.25f) * 0.03f + sinf(T * 2 * PI * 60) * 0.06f) * fminf(fminf(T, 4 - T) * 8, 1); } sTV = mkS(b, n);   // CRT hiss and hum
-    n = SR * 8 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.2f; float cl = T < 0.02f ? nz() : 0; b[i] = cl * 0.8f + (sinf(T * 2 * PI * (90 + 40 * fminf(T * 3, 1))) * 0.3f + lp * 0.3f) * fminf(T * 4, 1) * expf(-fmaxf(T - 0.5f, 0) * 8); } sTape = mkS(b, n);   // cassette in, motor spins up
+    n = SR * 2 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.12f; b[i] = lp * 2.2f * sinf(fminf(T / 0.2f, 1) * PI); } sJump = mkSN("sJump", b, n);
+    n = SR * 3 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.1f; b[i] = (lp * 3.0f + sinf(T * 2 * PI * (70 - T * 60)) * 0.9f) * expf(-T * 16); } sLand = mkSN("sLand", b, n);
+    n = SR * 9 / 10; lp = 0; for (int i = 0; i < n; i++) { float c = fmodf(T, 0.3f); lp += (nz() - lp) * 0.45f; float cr = hash2(i / 50, 4, 2) > 0.6f ? nz() : 0; b[i] = (lp * 0.6f + cr * 0.7f) * expf(-c * 14) * (c < 0.18f); } sEat = mkSN("sEat", b, n);   // three bites
+    n = SR * 9 / 10; for (int i = 0; i < n; i++) { float c = fmodf(T, 0.3f); float f = 260 + 500 * c; b[i] = sinf(c * 2 * PI * f) * expf(-c * 16) * 0.7f * (c < 0.2f); } sDrink = mkSN("sDrink", b, n);   // three gulps
+    n = SR * 5 / 10; for (int i = 0; i < n; i++) { float v = 0; for (int k = 0; k < 7; k++) { float tk = T - k * 0.035f - (k > 3 ? 0.08f : 0); if (tk > 0) v += sinf(tk * 2 * PI * (2600 + k * 530)) * expf(-tk * 80) * 0.18f; } float tg = T - 0.38f; b[i] = v + (tg > 0 ? sinf(tg * 2 * PI * 300) * expf(-tg * 30) * 0.5f : 0); } sPill = mkSN("sPill", b, n);   // pills rattle, a swallow
+    n = SR * 7 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.7f; float cr = hash2(i / 25, 6, 1) > 0.5f ? 1 : 0.3f; b[i] = (nz() - lp) * 0.6f * cr * sinf(fminf(T / 0.7f, 1) * PI); } sBandage = mkSN("sBandage", b, n);   // cloth tearing, wrapping
+    n = SR * 25 / 100; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.2f; b[i] = lp * 1.8f * sinf(fminf(T / 0.25f, 1) * PI) * (0.7f + 0.3f * sinf(T * 90)); } sCloth = mkSN("sCloth", b, n);   // bag / jacket rustle
+    n = SR * 3 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.75f; b[i] = (nz() - lp) * 0.7f * sinf(fminf(T / 0.3f, 1) * PI) * (hash2(i / 300, 2, 8) > 0.3f ? 1 : 0.4f); } sPaper = mkSN("sPaper", b, n);   // paper unfolding, a page turning
+    n = SR * 45 / 100; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.35f; float k = hash2(i / 400, 5, 5); b[i] = (lp * 1.2f + (k > 0.75f ? nz() * 0.4f : 0)) * sinf(fminf(T / 0.45f, 1) * PI) * (0.5f + 0.5f * sinf(T * 37)); } sRummage = mkSN("sRummage", b, n);   // hands through drawers
+    n = SR * 12 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.05f; b[i] = lp * 2.6f * sinf(fminf(T / 1.2f, 1) * PI) * (T < 0.3f ? T / 0.3f : 1); } sSigh = mkSN("sSigh", b, n);
+    n = SR * 4; lp = 0; for (int i = 0; i < n; i++) { float x = nz(); lp += (x - lp) * 0.5f; b[i] = ((x - lp) * 0.3f + sinf(T * 2 * PI * 15734 * 0.25f) * 0.03f + sinf(T * 2 * PI * 60) * 0.06f) * fminf(fminf(T, 4 - T) * 8, 1); } sTV = mkSN("sTV", b, n);   // CRT hiss and hum
+    n = SR * 8 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.2f; float cl = T < 0.02f ? nz() : 0; b[i] = cl * 0.8f + (sinf(T * 2 * PI * (90 + 40 * fminf(T * 3, 1))) * 0.3f + lp * 0.3f) * fminf(T * 4, 1) * expf(-fmaxf(T - 0.5f, 0) * 8); } sTape = mkSN("sTape", b, n);   // cassette in, motor spins up
     // ---- 0.9.1: pistol, shotgun, rain, generator, throwables, extinguisher, umbrella
-    n = SR * 45 / 100; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.45f; b[i] = lp * 1.6f * expf(-T * 30) + nz() * 0.5f * expf(-T * 90) + sinf(T * 2 * PI * 90) * 0.6f * expf(-T * 20); } sPistol = mkS(b, n);
-    n = SR * 12 / 10; lp = 0; lp2 = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.3f; lp2 += (lp - lp2) * 0.04f; b[i] = lp * 2.0f * expf(-T * 14) + lp2 * 6 * expf(-T * 3.5f) + sinf(T * 2 * PI * (50 - T * 20)) * 1.2f * expf(-T * 6); } sShotgun = mkS(b, n);
+    n = SR * 45 / 100; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.45f; b[i] = lp * 1.6f * expf(-T * 30) + nz() * 0.5f * expf(-T * 90) + sinf(T * 2 * PI * 90) * 0.6f * expf(-T * 20); } sPistol = mkSN("sPistol", b, n);
+    n = SR * 12 / 10; lp = 0; lp2 = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.3f; lp2 += (lp - lp2) * 0.04f; b[i] = lp * 2.0f * expf(-T * 14) + lp2 * 6 * expf(-T * 3.5f) + sinf(T * 2 * PI * (50 - T * 20)) * 1.2f * expf(-T * 6); } sShotgun = mkSN("sShotgun", b, n);
     n = SR * 4; lp = 0; lp2 = 0; for (int i = 0; i < n; i++) { float x = nz(); lp += (x - lp) * 0.22f; lp2 += (lp - lp2) * 0.5f; float drop = 0; float c = fmodf(T * 37.0f + hash2(i / 900, 3, 3) * 0.5f, 1); if (c < 0.02f) drop = nz() * 0.6f;
-        float edge = fminf(fminf(T, 4 - T) / 0.05f, 1); b[i] = ((lp - lp2) * 1.1f + lp2 * 0.25f + drop) * edge * 0.8f; } sRain = mkS(b, n);
+        float edge = fminf(fminf(T, 4 - T) / 0.05f, 1); b[i] = ((lp - lp2) * 1.1f + lp2 * 0.25f + drop) * edge * 0.8f; } sRain = mkSN("sRain", b, n);
     n = SR * 2; lp = 0; for (int i = 0; i < n; i++) { float ph = fmodf(T * 24, 1); float chug = expf(-ph * 6); lp += (nz() - lp) * 0.08f; float edge = fminf(fminf(T, 2 - T) / 0.03f, 1);
-        b[i] = (sinf(T * 2 * PI * 48) * 0.4f * (0.5f + chug) + lp * 1.6f * chug + sinf(T * 2 * PI * 96) * 0.12f) * edge; } sGen = mkS(b, n);
-    n = SR * 3; for (int i = 0; i < n; i++) { float v = 0; float slot = floorf(T * 14); float tt = T * 14 - slot; if (hash2((int)slot, 9, 2) > 0.25f) v = nz() * expf(-tt * 9) * (0.6f + 0.4f * hash2((int)slot, 4, 4)); b[i] = v * 1.1f; } sCrack = mkS(b, n);
-    n = SR * 11 / 10; lp = 0; for (int i = 0; i < n; i++) { float tink = 0; for (int k = 0; k < 4; k++) tink += sinf(T * 2 * PI * (3100 + k * 917)) * expf(-T * 30) * 0.15f; lp += (nz() - lp) * (0.05f + 0.3f * fminf(T * 3, 1)); b[i] = tink + lp * 2.2f * fminf(T * 6, 1) * expf(-fmaxf(T - 0.3f, 0) * 3); } sFireW = mkS(b, n);
-    n = SR; lp = 0; for (int i = 0; i < n; i++) { float x = nz(); lp += (x - lp) * 0.6f; float edge = fminf(fminf(T, 1 - T) / 0.04f, 1); b[i] = (x - lp) * 0.9f * edge; } sSpray = mkS(b, n);
-    n = SR * 3 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.4f; b[i] = lp * 1.2f * (T < 0.18f ? T / 0.18f : expf(-(T - 0.18f) * 40)) + (T > 0.18f ? nz() * expf(-(T - 0.18f) * 90) * 0.7f : 0); } sUmb = mkS(b, n);
-    n = SR * 3 / 10; lp = 0; for (int i = 0; i < n; i++) { float f = 0.05f + 0.35f * sinf(T / 0.3f * PI); lp += (nz() - lp) * f; b[i] = lp * 0.8f * sinf(T / 0.3f * PI); } sThrow = mkS(b, n);
+        b[i] = (sinf(T * 2 * PI * 48) * 0.4f * (0.5f + chug) + lp * 1.6f * chug + sinf(T * 2 * PI * 96) * 0.12f) * edge; } sGen = mkSN("sGen", b, n);
+    n = SR * 3; for (int i = 0; i < n; i++) { float v = 0; float slot = floorf(T * 14); float tt = T * 14 - slot; if (hash2((int)slot, 9, 2) > 0.25f) v = nz() * expf(-tt * 9) * (0.6f + 0.4f * hash2((int)slot, 4, 4)); b[i] = v * 1.1f; } sCrack = mkSN("sCrack", b, n);
+    n = SR * 11 / 10; lp = 0; for (int i = 0; i < n; i++) { float tink = 0; for (int k = 0; k < 4; k++) tink += sinf(T * 2 * PI * (3100 + k * 917)) * expf(-T * 30) * 0.15f; lp += (nz() - lp) * (0.05f + 0.3f * fminf(T * 3, 1)); b[i] = tink + lp * 2.2f * fminf(T * 6, 1) * expf(-fmaxf(T - 0.3f, 0) * 3); } sFireW = mkSN("sFireW", b, n);
+    n = SR; lp = 0; for (int i = 0; i < n; i++) { float x = nz(); lp += (x - lp) * 0.6f; float edge = fminf(fminf(T, 1 - T) / 0.04f, 1); b[i] = (x - lp) * 0.9f * edge; } sSpray = mkSN("sSpray", b, n);
+    n = SR * 3 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.4f; b[i] = lp * 1.2f * (T < 0.18f ? T / 0.18f : expf(-(T - 0.18f) * 40)) + (T > 0.18f ? nz() * expf(-(T - 0.18f) * 90) * 0.7f : 0); } sUmb = mkSN("sUmb", b, n);
+    n = SR * 3 / 10; lp = 0; for (int i = 0; i < n; i++) { float f = 0.05f + 0.35f * sinf(T / 0.3f * PI); lp += (nz() - lp) * f; b[i] = lp * 0.8f * sinf(T / 0.3f * PI); } sThrow = mkSN("sThrow", b, n);
     // ---- creature voices, one per new type
     {   float ph = 0, ph2 = 0;
         // 10 kuchisake: a breathy whisper rising into a giggle
         n = SR * 16 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.3f; float gig = T > 0.7f ? 0.5f + 0.5f * sinf(T * 2 * PI * 7) : 0; ph += (300 + 140 * gig + 30 * sinf(T * 9)) / SR;
-            b[i] = (lp * 0.9f * (1 - gig * 0.5f) + sinf(ph * 2 * PI) * 0.35f * gig * (0.6f + 0.4f * nz())) * sinf(fminf(T / 1.6f, 1) * PI); } sCrV[0] = mkS(b, n);
+            b[i] = (lp * 0.9f * (1 - gig * 0.5f) + sinf(ph * 2 * PI) * 0.35f * gig * (0.6f + 0.4f * nz())) * sinf(fminf(T / 1.6f, 1) * PI); } sCrV[0] = mkSNi("sCrV", 0, b, n);
         // 11 crawler: dry knuckle clicks and a scrape
-        n = SR * 12 / 10; lp = 0; for (int i = 0; i < n; i++) { float c = fmodf(T * 11 + 0.3f * sinf(T * 5), 1); lp += (nz() - lp) * 0.2f; b[i] = nz() * expf(-c * 60) * 0.8f + lp * 0.5f * (0.5f + 0.5f * sinf(T * 3)); } sCrV[1] = mkS(b, n);
+        n = SR * 12 / 10; lp = 0; for (int i = 0; i < n; i++) { float c = fmodf(T * 11 + 0.3f * sinf(T * 5), 1); lp += (nz() - lp) * 0.2f; b[i] = nz() * expf(-c * 60) * 0.8f + lp * 0.5f * (0.5f + 0.5f * sinf(T * 3)); } sCrV[1] = mkSNi("sCrV", 1, b, n);
         // 12 bloated: wet gurgling bubbles
         n = SR * 15 / 10; ph = 0; lp = 0; for (int i = 0; i < n; i++) { float bub = fmodf(T * 6.5f + hash2((int)(T * 6.5f), 2, 7), 1); ph += (70 + 220 * bub * expf(-bub * 4)) / SR; lp += (nz() - lp) * 0.04f;
-            b[i] = (sinf(ph * 2 * PI) * expf(-bub * 5) * 0.8f + lp * 2.2f) * sinf(fminf(T / 1.5f, 1) * PI); } sCrV[2] = mkS(b, n);
+            b[i] = (sinf(ph * 2 * PI) * expf(-bub * 5) * 0.8f + lp * 2.2f) * sinf(fminf(T / 1.5f, 1) * PI); } sCrV[2] = mkSNi("sCrV", 2, b, n);
         // 13 tsuchigumo: fast chitter over a hiss
-        n = SR * 13 / 10; lp = 0; for (int i = 0; i < n; i++) { float c = fmodf(T * 34, 1); lp += (nz() - lp) * 0.7f; b[i] = (sinf(T * 2 * PI * (2600 + 400 * sinf(T * 13))) * expf(-c * 25) * 0.5f + (nz() - lp) * 0.35f) * sinf(fminf(T / 1.3f, 1) * PI); } sCrV[3] = mkS(b, n);
+        n = SR * 13 / 10; lp = 0; for (int i = 0; i < n; i++) { float c = fmodf(T * 34, 1); lp += (nz() - lp) * 0.7f; b[i] = (sinf(T * 2 * PI * (2600 + 400 * sinf(T * 13))) * expf(-c * 25) * 0.5f + (nz() - lp) * 0.35f) * sinf(fminf(T / 1.3f, 1) * PI); } sCrV[3] = mkSNi("sCrV", 3, b, n);
         // 14 nurse: a hummed lullaby, detuned, under static
         n = SR * 2; ph = ph2 = 0; for (int i = 0; i < n; i++) { const float nt[4] = {392, 349.2f, 329.6f, 293.7f}; int k = (int)(T / 0.5f) & 3; ph += nt[k] * (1 + 0.01f * sinf(T * 5)) / SR; ph2 += nt[k] * 1.012f / SR;
-            b[i] = (sinf(ph * 2 * PI) * 0.35f + sinf(ph2 * 2 * PI) * 0.25f + nz() * 0.08f) * (0.6f + 0.4f * sinf(T * 2 * PI * 2)) * sinf(fminf(T / 2, 1) * PI); } sCrV[4] = mkS(b, n);
+            b[i] = (sinf(ph * 2 * PI) * 0.35f + sinf(ph2 * 2 * PI) * 0.25f + nz() * 0.08f) * (0.6f + 0.4f * sinf(T * 2 * PI * 2)) * sinf(fminf(T / 2, 1) * PI); } sCrV[4] = mkSNi("sCrV", 4, b, n);
         // 15 riot: a growl through a visor and a dead radio's squelch
         n = SR * 14 / 10; ph = 0; lp = 0; for (int i = 0; i < n; i++) { ph += (85 + 15 * nz()) / SR; float sq = 2 * (ph - floorf(ph)) - 1; lp += (sq - lp) * 0.15f; float squelch = (T < 0.08f || (T > 1.2f && T < 1.3f)) ? nz() * 0.6f : 0;
-            b[i] = (lp * 1.1f + squelch) * sinf(fminf(T / 1.4f, 1) * PI); } sCrV[5] = mkS(b, n);
+            b[i] = (lp * 1.1f + squelch) * sinf(fminf(T / 1.4f, 1) * PI); } sCrV[5] = mkSNi("sCrV", 5, b, n);
         // 16 gaki: a thin, starving whine
-        n = SR * 17 / 10; ph = 0; for (int i = 0; i < n; i++) { ph += (620 - 180 * T / 1.7f + 25 * sinf(T * 31)) / SR; b[i] = (sinf(ph * 2 * PI) * 0.4f + sinf(ph * 4 * PI) * 0.15f + nz() * 0.06f) * sinf(fminf(T / 1.7f, 1) * PI); } sCrV[6] = mkS(b, n);
+        n = SR * 17 / 10; ph = 0; for (int i = 0; i < n; i++) { ph += (620 - 180 * T / 1.7f + 25 * sinf(T * 31)) / SR; b[i] = (sinf(ph * 2 * PI) * 0.4f + sinf(ph * 4 * PI) * 0.15f + nz() * 0.06f) * sinf(fminf(T / 1.7f, 1) * PI); } sCrV[6] = mkSNi("sCrV", 6, b, n);
         // 17 burned: a hoarse rasp with crackling skin
         n = SR * 15 / 10; lp = 0; for (int i = 0; i < n; i++) { lp += (nz() - lp) * 0.25f; float cr = hash2(i / 30, 8, 8) > 0.9f ? nz() * 0.8f : 0; float br = 0.5f + 0.5f * sinf(T * 2 * PI * 0.9f);
-            b[i] = (lp * 1.4f * br + cr) * sinf(fminf(T / 1.5f, 1) * PI); } sCrV[7] = mkS(b, n);
+            b[i] = (lp * 1.4f * br + cr) * sinf(fminf(T / 1.5f, 1) * PI); } sCrV[7] = mkSNi("sCrV", 7, b, n);
         // the low-pass "lp" smoothing used above already keeps these from clicking at the edges
     }
 #undef RING

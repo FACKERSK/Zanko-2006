@@ -367,9 +367,9 @@ static void drawViewmodel2(Vector3 eye, Vector3 aim) {
         } else if (style == 1) {   // knife: draw back, stab, twist out
             float stab = bell(s, 0.25f, 0.6f); R.p = Vector3Add(R.p, V3(-stab * 0.07f + shakeHit, stab * 0.03f - wu * 0.03f, -stab * 0.3f + wu * 0.05f));
             R.r.x += -0.6f * stab; R.r.z += bell(s, 0.45f, 0.8f) * 0.6f;
-        } else if (style == 2) {   // bat, pipe, crowbar: lifted over the head, brought straight down
-            R.p.x = 0.22f + shakeHit; R.p.y = -0.24f + wu * 0.3f - st * 0.38f + rc * 0.08f * post; R.p.z = -0.42f + wu * 0.1f - st * 0.14f + rc * 0.04f * post;
-            R.r.x = -0.95f + wu * 1.8f - st * 2.6f + rc * 0.8f * post; R.r.y = 0; R.r.z = -0.25f + 0.08f * sw;
+        } else if (style == 2) {   // bat, pipe, crowbar: wound up above and to the side, away from the eyes, then swung down in front
+            R.p.x = 0.22f + wu * 0.14f - st * 0.2f + shakeHit; R.p.y = -0.24f + wu * 0.3f - st * 0.38f + rc * 0.08f * post; R.p.z = -0.42f - wu * 0.04f - st * 0.1f + rc * 0.04f * post;
+            R.r.x = -0.95f + wu * 1.0f - st * 1.8f + rc * 0.8f * post; R.r.y = wu * 0.6f - st * 0.6f; R.r.z = -0.25f + 0.08f * sw;
         } else if (style == 4) {   // naginata: a long two-handed thrust, then an overhead cut
             L.vis = true;
             if (swingN & 1) { float th = bell(s, 0.2f, 0.62f); R.p = Vector3Add(R.p, V3(-0.08f * th + shakeHit, 0.06f * th - wu * 0.04f, -0.42f * th + wu * 0.1f)); R.r.x += 0.35f * th; }
