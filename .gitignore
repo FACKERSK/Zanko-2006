@@ -16,3 +16,7 @@ pkg/Zanko2006/Data/update_manifest.txt
 test/
 !releases/*.exe
 !releases/*.zip
+
+# build leftovers at the repo root (stale copies of the packaged data)
+/Data/
+/Textures/
