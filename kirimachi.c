@@ -2928,6 +2928,7 @@ int main(int argc, char **argv) {
             if (frame == 196) break; }
         if (getenv("KIRI_RIGTEST")) {   // remote-player animation: a row of fake players in different poses, seen side-on
         static int set = 0; if (!set) set = atoi(getenv("KIRI_RIGTEST"));
+        if (frame == 70) TakeScreenshot("rig_side.png");
         if (frame == 5) { gSeedArg = 4242; newGame(); gSeedArg = 0; state = ST_PLAY; cht.avail = true; cht.on[CH_GOD] = cht.on[CH_PEACE] = true; gRigTest = true; pl.tpitch = pl.pitch = -0.12f; }
         if (frame >= 6) { Vector3 d = V3(sinf(pl.yaw), 0, cosf(pl.yaw)), r = V3(cosf(pl.yaw), 0, -sinf(pl.yaw));
             static Vector3 base; if (frame == 6) base = pl.pos;

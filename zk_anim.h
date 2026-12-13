@@ -99,8 +99,8 @@ static void drawArm(Matrix B, Vector3 wrist, Vector3 shoulder, Vector3 hr) {   /
         Vector3 f = Vector3Normalize(Vector3Subtract(elbow, wrist)); float c = Vector3DotProduct(f, ax); const float cmax = 0.574f, smax = 0.819f;   // cos, sin 55 degrees
         if (c < cmax) { Vector3 pp = Vector3Subtract(f, Vector3Scale(ax, c)); if (Vector3Length(pp) < 0.05f) pp = Vector3Subtract(V3(0, -1, 0), Vector3Scale(ax, ax.y)); pp = Vector3Normalize(pp);
             elbow = Vector3Add(wrist, Vector3Scale(Vector3Add(Vector3Scale(ax, cmax), Vector3Scale(pp, smax)), L2)); } }
-    ADRAW("viewmodels/sleeve2", MatrixMultiply(armSegM(wrist, elbow, 0.1f), B), WHITE, BX(T_CLOTH, 0, 0, 0.55f, 1.0f, 1.0f, 0.9f, ((Color){124, 130, 146, 255})), BX(T_CLOTH, 0, 0, 0.06f, 1.12f, 1.12f, 0.12f, ((Color){92, 97, 110, 255})));
-    ADRAW("viewmodels/sleeve_upper", MatrixMultiply(armSegM(elbow, S, 0.115f), B), WHITE, BX(T_CLOTH, 0, 0, 0.5f, 1.0f, 1.0f, 1.08f, ((Color){118, 124, 140, 255})));
+    ADRAW("viewmodels/sleeve2", MatrixMultiply(armSegM(wrist, elbow, 0.1f), B), WHITE, BX(T_CLOTH, 0, 0, 0.55f, 1.0f, 1.0f, 0.9f, ((Color){58, 62, 50, 255})), BX(T_CLOTH, 0, 0, 0.06f, 1.12f, 1.12f, 0.12f, ((Color){206, 202, 190, 255})));
+    ADRAW("viewmodels/sleeve_upper", MatrixMultiply(armSegM(elbow, S, 0.115f), B), WHITE, BX(T_CLOTH, 0, 0, 0.5f, 1.0f, 1.0f, 1.08f, ((Color){58, 62, 50, 255})));
     ADRAW("viewmodels/elbow", MatrixMultiply(MatrixMultiply(MatrixScale(0.12f, 0.12f, 0.12f), MatrixTranslate(elbow.x, elbow.y, elbow.z)), B), WHITE, BX(T_CLOTH, 0, 0, 0, 1.0f, 1.0f, 1.0f, ((Color){118, 124, 140, 255})));
 }
 // 0.9.8: the free left hand cups the right on a pistol grip (no light: two hands, steadier)
