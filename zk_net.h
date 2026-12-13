@@ -423,10 +423,10 @@ static void drawRemoteGear(const RPlayer *q, const Matrix *B) {   // what anothe
         default: break; } }
     if (q->alive && q->held >= 0 && q->held < IT_N) { int cat = idef[q->held].cat; Matrix F = B[RB_RFA];   // in the right hand: authored at the hand with the forearm hanging, so it turns with the forearm
         if (cat == CAT_GUN) { float sc = q->held == IT_PISTOL ? 2.1f : q->held == IT_SHOTGUN ? 1.2f : 1.3f;
-            if (q->held == IT_REVOLVER) drawItemType(IT_REVOLVER, MatrixMultiply(MatrixMultiply(MatrixMultiply(MatrixScale(1.6f, 1.6f, 1.6f), MatrixRotateX(1.57f)), MatrixTranslate(-0.29f, 0.76f, 0.02f)), F));   // muzzle along the forearm: forward once the arm is up
-            else drawHeld(MatrixMultiply(MatrixMultiply(MatrixMultiply(MatrixScale(sc, sc, sc), MatrixRotateX(3.0f)), MatrixTranslate(-0.29f, 0.76f, 0.04f)), F), q->held); }
+            if (q->held == IT_REVOLVER) drawItemType(IT_REVOLVER, MatrixMultiply(MatrixMultiply(MatrixMultiply(MatrixScale(1.6f, 1.6f, 1.6f), MatrixRotateX(1.57f)), MatrixTranslate(-0.29f, 0.853f, -0.04f)), F));   // muzzle along the forearm: forward once the arm is up
+            else drawHeld(MatrixMultiply(MatrixMultiply(MatrixMultiply(MatrixScale(sc, sc, sc), MatrixRotateX(3.0f)), MatrixTranslate(-0.29f, 0.853f, -0.02f)), F), q->held); }
         else if (cat == CAT_MELEE || cat == CAT_THROW) { float sc = idef[q->held].weight < 0.9f ? 1.8f : 1.3f;
-            drawHeld(MatrixMultiply(MatrixMultiply(MatrixMultiply(MatrixScale(sc, sc, sc), MatrixRotateX(-0.6f)), MatrixTranslate(-0.29f, 0.8f, 0.1f)), F), q->held); } }
+            drawHeld(MatrixMultiply(MatrixMultiply(MatrixMultiply(MatrixScale(sc, sc, sc), MatrixRotateX(-0.6f)), MatrixTranslate(-0.29f, 0.893f, 0.04f)), F), q->held); } }
 }
 static void drawRemotePlayers(float dt) {
     if (netMode == NM_OFF && !gRigTest) return;
@@ -446,7 +446,7 @@ static void drawRemotePlayers(float dt) {
         AMESH("player/body_rth", B[RB_RTH], WHITE); AMESH("player/body_rsh", B[RB_RSH], WHITE); AMESH("player/body_lth", B[RB_LTH], WHITE); AMESH("player/body_lsh", B[RB_LSH], WHITE);
         drawRemoteGear(q, B);
         if (q->flK > 0.3f && q->alive) {   // the phone in the left hand, its light toward where they look
-            Matrix P = MatrixMultiply(MatrixTranslate(0.29f, 0.74f, 0.05f), B[RB_LFA]); Vector3 at = Vector3Transform(V3(0, 0, 0), P);
+            Matrix P = MatrixMultiply(MatrixTranslate(0.29f, 0.833f, -0.01f), B[RB_LFA]); Vector3 at = Vector3Transform(V3(0, 0, 0), P);
             Vector3 d = V3(sinf(q->yaw) * cosf(q->pitch), sinf(q->pitch), cosf(q->yaw) * cosf(q->pitch));
             DrawCube(at, 0.06f, 0.06f, 0.06f, (Color){30, 30, 34, 255}); DrawCube(Vector3Add(at, Vector3Scale(d, 0.04f)), 0.04f, 0.04f, 0.04f, (Color){255, 245, 210, 255}); }
     }
