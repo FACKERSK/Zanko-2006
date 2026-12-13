@@ -440,17 +440,10 @@ static void drawRemotePlayers(float dt) {
             B[i] = rbBone(rbPiv[i], a, B[rbPar[i]]); }
         Color skin = {150, 104, 74, 255}, hair = {20, 18, 16, 255}, tank = {22, 22, 24, 255}, ink = {58, 52, 48, 255}, trousers = {18, 18, 20, 255}, shoe = {238, 238, 234, 255}, sole = {34, 74, 178, 255}, belt = {226, 226, 220, 255}, eye = {20, 20, 20, 255};
         // black sleeveless top, bare arms with tattoo patches, wide black trousers, white belt, white sneakers with blue soles, short hair
-        ADRAW("player/rig_torso", B[RB_TORSO], WHITE, BX(T_PLAIN, 0, 1.18f, 0, 0.46f, 0.68f, 0.26f, tank), BX(T_PLAIN, 0, 1.5f, 0, 0.12f, 0.1f, 0.12f, skin),
-              BX(T_PLAIN, 0.1f, 1.2f, 0.135f, 0.1f, 0.2f, 0.01f, ink), BX(T_PLAIN, -0.12f, 1.1f, 0.135f, 0.08f, 0.14f, 0.01f, ink));
-        ADRAW("player/rig_hips", B[RB_ROOT], WHITE, BX(T_PLAIN, 0, 0.8f, 0, 0.46f, 0.14f, 0.25f, trousers), BX(T_PLAIN, 0, 0.9f, 0, 0.44f, 0.05f, 0.26f, belt), BX(T_PLAIN, 0, 0.9f, 0.135f, 0.08f, 0.05f, 0.01f, ((Color){150, 150, 150, 255})));
-        ADRAW("player/rig_head", B[RB_HEAD], WHITE, BX(T_PLAIN, 0, 1.68f, 0, 0.25f, 0.28f, 0.24f, skin), BX(T_PLAIN, 0, 1.87f, -0.015f, 0.27f, 0.09f, 0.28f, hair), BX(T_PLAIN, 0, 1.72f, -0.13f, 0.27f, 0.22f, 0.04f, hair),
-              BX(T_PLAIN, -0.055f, 1.71f, 0.121f, 0.045f, 0.035f, 0.01f, eye), BX(T_PLAIN, 0.055f, 1.71f, 0.121f, 0.045f, 0.035f, 0.01f, eye));
-        ADRAW("player/rig_rua", B[RB_RUA], WHITE, BX(T_PLAIN, -0.29f, 1.29f, 0, 0.13f, 0.32f, 0.15f, skin), BX(T_PLAIN, -0.29f, 1.3f, 0.0f, 0.14f, 0.12f, 0.16f, ink)); ADRAW("player/rig_lua", B[RB_LUA], WHITE, BX(T_PLAIN, 0.29f, 1.29f, 0, 0.13f, 0.32f, 0.15f, skin), BX(T_PLAIN, 0.29f, 1.3f, 0.0f, 0.14f, 0.12f, 0.16f, ink));
-        ADRAW("player/rig_rfa", B[RB_RFA], WHITE, BX(T_PLAIN, -0.29f, 0.98f, 0, 0.12f, 0.3f, 0.14f, skin), BX(T_PLAIN, -0.29f, 1.0f, 0.0f, 0.13f, 0.1f, 0.15f, ink), BX(T_PLAIN, -0.29f, 0.76f, 0, 0.1f, 0.1f, 0.1f, skin));
-        ADRAW("player/rig_lfa", B[RB_LFA], WHITE, BX(T_PLAIN, 0.29f, 0.98f, 0, 0.12f, 0.3f, 0.14f, skin), BX(T_PLAIN, 0.29f, 1.0f, 0.0f, 0.13f, 0.1f, 0.15f, ink), BX(T_PLAIN, 0.29f, 0.76f, 0, 0.1f, 0.1f, 0.1f, skin));
-        ADRAW("player/rig_rth", B[RB_RTH], WHITE, BX(T_PLAIN, -0.12f, 0.64f, 0, 0.2f, 0.42f, 0.2f, trousers)); ADRAW("player/rig_lth", B[RB_LTH], WHITE, BX(T_PLAIN, 0.12f, 0.64f, 0, 0.2f, 0.42f, 0.2f, trousers));
-        ADRAW("player/rig_rsh", B[RB_RSH], WHITE, BX(T_PLAIN, -0.12f, 0.24f, 0, 0.21f, 0.42f, 0.22f, trousers), BX(T_PLAIN, -0.11f, 0.04f, 0.04f, 0.17f, 0.08f, 0.27f, shoe), BX(T_PLAIN, -0.11f, 0.0f, 0.05f, 0.18f, 0.03f, 0.28f, sole));
-        ADRAW("player/rig_lsh", B[RB_LSH], WHITE, BX(T_PLAIN, 0.12f, 0.24f, 0, 0.21f, 0.42f, 0.22f, trousers), BX(T_PLAIN, 0.11f, 0.04f, 0.04f, 0.17f, 0.08f, 0.27f, shoe), BX(T_PLAIN, 0.11f, 0.0f, 0.05f, 0.18f, 0.03f, 0.28f, sole));
+        // the body is one mesh per bone (Data/Models/player/body_*.obj), posed by the bone matrices above
+        AMESH("player/body_torso", B[RB_TORSO], WHITE); AMESH("player/body_root", B[RB_ROOT], WHITE); AMESH("player/body_head", B[RB_HEAD], WHITE);
+        AMESH("player/body_rua", B[RB_RUA], WHITE); AMESH("player/body_rfa", B[RB_RFA], WHITE); AMESH("player/body_lua", B[RB_LUA], WHITE); AMESH("player/body_lfa", B[RB_LFA], WHITE);
+        AMESH("player/body_rth", B[RB_RTH], WHITE); AMESH("player/body_rsh", B[RB_RSH], WHITE); AMESH("player/body_lth", B[RB_LTH], WHITE); AMESH("player/body_lsh", B[RB_LSH], WHITE);
         drawRemoteGear(q, B);
         if (q->flK > 0.3f && q->alive) {   // the phone in the left hand, its light toward where they look
             Matrix P = MatrixMultiply(MatrixTranslate(0.29f, 0.74f, 0.05f), B[RB_LFA]); Vector3 at = Vector3Transform(V3(0, 0, 0), P);

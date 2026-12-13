@@ -1910,6 +1910,22 @@ static int assetGet(const char *id, const ABox *bx, int n) {
     return nAsset++;
 }
 static void assetDraw(int a, Matrix F, Color tint) { if (a >= 0) drawM(&assets[a].m, F, tint); }
+static int assetGetObj(const char *id) {   // a mesh authored as Data/Models/<id>.obj, drawn with the atlas in Data/Models/player/atlas.png
+    for (int i = 0; i < nAsset; i++) if (!strcmp(assets[i].id, id)) return i;
+    if (nAsset >= MAX_ASSET) return -1;
+    char rel[200], path[900];
+    snprintf(rel, sizeof rel, "Data/Models/%s.obj", id); snprintf(path, sizeof path, "%s", P(rel));
+    if (!FileExists(path)) { TraceLog(LOG_WARNING, "ASSET: missing %s", path); return -1; }
+    Asset *a = &assets[nAsset];
+    snprintf(a->id, sizeof a->id, "%s", id);
+    a->m = LoadModel(path);
+    if (a->m.meshCount == 0 || a->m.meshes[0].vertexCount == 0) { TraceLog(LOG_WARNING, "ASSET: failed to load %s", path); return -1; }
+    Texture2D t = LoadTexture(P("Data/Models/player/atlas.png"));
+    SetTextureFilter(t, TEXTURE_FILTER_POINT); SetTextureWrap(t, TEXTURE_WRAP_CLAMP);
+    for (int i = 0; i < a->m.materialCount; i++) { a->m.materials[i].shader = sh; a->m.materials[i].maps[MATERIAL_MAP_DIFFUSE].texture = t; }
+    return nAsset++;
+}
+#define AMESH(id, F, tint) do { static int _a = -2; if (_a == -2) _a = assetGetObj(id); if (gCrDraw >= 0 && goreSkip(id, _a, (F), (tint))) break; assetDraw(_a, (F), (tint)); } while (0)
 static int gCrDraw = -1, gArmN, gLegN;   // the creature being drawn (gore), and its parts counted as they are drawn
 static bool goreSkip(const char *id, int a, Matrix F, Color tint);
 #define ADRAW(id, F, tint, ...) do { static int _a = -2; if (_a == -2) { ABox _b[] = {__VA_ARGS__}; _a = assetGet(id, _b, (int)(sizeof _b / sizeof _b[0])); } if (gCrDraw >= 0 && goreSkip(id, _a, (F), (tint))) break; assetDraw(_a, (F), (tint)); } while (0)
